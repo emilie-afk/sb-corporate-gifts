@@ -88,6 +88,18 @@ export const OCCASION_LABEL: Record<string, string> = {
   new_baby: "New baby", events_conferences: "Events / conferences", wedding_favors: "Wedding favors", holiday_gifting: "Holiday gifting", other: "Other",
 };
 export const PRIORITY_LABEL: Record<string, string> = { a: "A", b: "B", c: "C", not_assessed: "Not assessed" };
+export const PRIORITY_SORT_LABEL: Record<string, string> = { asc: "Priority A → C", desc: "Priority C → A" };
+const PRIORITY_RANK: Record<string, number> = { a: 1, b: 2, c: 3 };
+/** Orders rows by priority (asc = A first, desc = C first). "Not assessed" always stays last; ties keep their order. */
+export function sortByPriority<T extends { priority?: string | null }>(rows: T[], dir: string): T[] {
+  if (dir !== "asc" && dir !== "desc") return rows;
+  const rank = (r: T) => PRIORITY_RANK[r.priority ?? ""] ?? 0;
+  return rows.map((r, i) => [r, i] as const).sort(([a, i], [b, j]) => {
+    const x = rank(a), y = rank(b);
+    if (x !== y) { if (!x) return 1; if (!y) return -1; return dir === "asc" ? x - y : y - x; }
+    return i - j;
+  }).map(([r]) => r);
+}
 export const VIEW_LABEL: [string, string][] = [
   ["follow_ups", "Follow-ups"], ["priority_a", "Priority A"], ["priority_b", "Priority B"], ["active", "Active partners"],
   ["later", "Later"], ["closed", "Skipped / closed"], ["all", "All partners"],
