@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { SampleSignups } from "../components/SampleSignups";
 import { get, post, patch, qs } from "../api";
 import type { Nav } from "../App";
@@ -14,7 +14,7 @@ import {
   STATUS_LABEL, STATUSES, INACTIVE, REASON_LABEL, PROVIDER_LABEL, SUPPLIER_HELP, CATEGORY_LABEL, CONFIRM_LABEL, METHOD_LABEL,
   PROPOSAL_LABEL, OFFER_LABEL, FAMILY_LABEL, TRI_LABEL, date, dateTime, today, productLabel, pct,
   PARTNER_CATEGORY_LABEL, CHANNEL_MODEL_LABEL, OCCASION_LABEL, PRIORITY_LABEL, VIEW_LABEL, STAGE_GROUP_LABEL, READINESS_LABEL, RESEARCH_LABEL,
-  CONTACT_ROLE_LABEL, REQ_KIND_LABEL, SB_READINESS_LABEL, SB_CAPABILITY, PRODUCT_CONSTRAINTS, NOT_PROMISED, stageText,
+  CONTACT_ROLE_LABEL, PRIORITY_SORT_LABEL, sortByPriority, REQ_KIND_LABEL, SB_READINESS_LABEL, SB_CAPABILITY, PRODUCT_CONSTRAINTS, NOT_PROMISED, stageText,
 } from "../format";
 import { ImportPartners, BulkUpdatePartners, BulkStagePartners, Contacts, ContactRoutes, MultiCheck } from "./PartnerParts";
 
@@ -33,6 +33,7 @@ export function MarketplacesScreen({ params, nav }: { params: Record<string, str
   const [stage, setStage] = usePref("pt.stage", "");
   const [owner, setOwner] = usePref("pt.owner", "");
   const [readiness, setReadiness] = usePref("pt.readiness", "");
+  const [prioritySort, setPrioritySort] = usePref("pt.prioritySort", "");
   const [adding, setAdding] = useState(false);
   const [bulk, setBulk] = useState(false);
   const [importing, setImporting] = useState(false);
@@ -44,9 +45,21 @@ export function MarketplacesScreen({ params, nav }: { params: Record<string, str
     () => get(`/marketplaces${qs({ view, q: dq, category, channel_model: channel, stage, owner, readiness })}`),
     [view, dq, category, channel, stage, owner, readiness],
   );
-  const rows: any[] = list.data?.marketplaces ?? [];
+  const rows: any[] = sortByPriority(list.data?.marketplaces ?? [], prioritySort);
+  const ownerOptions: [string, string][] = [...(list.data?.owners ?? []).map((o: string) => [o.toLowerCase(), o] as [string, string]), ["none", "No owner"]];
   const counts = list.data?.view_counts ?? {};
   const filtered = !!(dq || category || channel || stage || owner || readiness);
+  // Active menu filters, shown as removable chips next to the Filters button.
+  const active: [string, string, () => void][] = [
+    category ? ["Category", PARTNER_CATEGORY_LABEL[category] ?? category, () => setCategory("")] : null,
+    channel ? ["Channel", CHANNEL_MODEL_LABEL[channel] ?? channel, () => setChannel("")] : null,
+    stage ? ["Stage", STAGE_GROUP_LABEL[stage] ?? stage, () => setStage("")] : null,
+    owner ? ["Owner", ownerOptions.find(([k]) => k === owner)?.[1] ?? owner, () => setOwner("")] : null,
+    readiness ? ["Contact", READINESS_LABEL[readiness] ?? readiness, () => setReadiness("")] : null,
+  ].filter(Boolean) as [string, string, () => void][];
+  // The tag or "Clear all" button disappears once used; move keyboard focus to the Filters button instead of losing it.
+  const focusFilters = () => (document.querySelector(".filter-menu > summary") as HTMLElement | null)?.focus();
+  const cyclePrioritySort = () => setPrioritySort(prioritySort === "asc" ? "desc" : prioritySort === "desc" ? "" : "asc");
   const groups = GROUPED_VIEWS.includes(view)
     ? Object.keys(PARTNER_CATEGORY_LABEL).map((k) => [k, rows.filter((m) => m.category === k)] as [string, any[]]).filter(([, ms]) => ms.length)
       // Groups with the earliest due work first; rows inside a group stay due-first (server order).
@@ -76,12 +89,18 @@ export function MarketplacesScreen({ params, nav }: { params: Record<string, str
       </div>
       <div className="filters">
         <input type="search" placeholder="Search names, aliases, contacts" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Search names, aliases and contacts" />
-        <Select value={category} onChange={setCategory} options={PARTNER_CATEGORY_LABEL} empty="All categories" aria-label="Category" />
-        <Select value={channel} onChange={setChannel} options={CHANNEL_MODEL_LABEL} empty="All channel models" aria-label="Channel model" />
-        <Select value={stage} onChange={setStage} options={STAGE_GROUP_LABEL} empty="All stages" aria-label="Stage" />
-        <Select value={owner} onChange={setOwner} options={[...(list.data?.owners ?? []).map((o: string) => [o.toLowerCase(), o] as [string, string]), ["none", "No owner"]]} empty="All owners" aria-label="Owner" />
-        <Select value={readiness} onChange={setReadiness} options={READINESS_LABEL} empty="Any contact readiness" aria-label="Contact readiness" />
-        {filtered && <button className="btn ghost small" onClick={() => { setQ(""); setCategory(""); setChannel(""); setStage(""); setOwner(""); setReadiness(""); }}>Clear filters</button>}
+        <FilterMenu count={active.length + (prioritySort ? 1 : 0)}>
+          <label>Category<Select value={category} onChange={setCategory} options={PARTNER_CATEGORY_LABEL} empty="All categories" /></label>
+          <label>Channel model<Select value={channel} onChange={setChannel} options={CHANNEL_MODEL_LABEL} empty="All channel models" /></label>
+          <label>Stage<Select value={stage} onChange={setStage} options={STAGE_GROUP_LABEL} empty="All stages" /></label>
+          <label>Owner<Select value={owner} onChange={setOwner} options={ownerOptions} empty="All owners" /></label>
+          <label>Contact readiness<Select value={readiness} onChange={setReadiness} options={READINESS_LABEL} empty="Any contact readiness" /></label>
+          <label>Sort<Select value={prioritySort} onChange={setPrioritySort} options={PRIORITY_SORT_LABEL} empty="Default order (due first)" /></label>
+        </FilterMenu>
+        {active.map(([k, v, clear]) => (
+          <span key={k} className="filter-chip">{k}: {v} <button type="button" className="link" aria-label={`Remove ${k} filter`} onClick={() => { clear(); focusFilters(); }}>×</button></span>
+        ))}
+        {(filtered || prioritySort) && <button className="btn ghost small" onClick={() => { setQ(""); setCategory(""); setChannel(""); setStage(""); setOwner(""); setReadiness(""); setPrioritySort(""); focusFilters(); }}>Clear all</button>}
       </div>
       {list.data?.uncategorized > 0 && category !== "uncategorized" && (
         <div className="alert warn small" role="status">
@@ -104,7 +123,12 @@ export function MarketplacesScreen({ params, nav }: { params: Record<string, str
           <table className="table partners">
             <thead><tr>
               <th className="pick"><input type="checkbox" aria-label="Select all shown" checked={allPicked} onChange={() => setPicked(allPicked ? new Set() : new Set(rows.map((m) => m.id)))} /></th>
-              <th>Company</th><th>Category</th><th>Channel model</th><th>Priority</th><th>Stage</th><th>Best contact</th><th>Next action</th><th>Due</th><th>Owner</th>
+              <th>Company</th><th>Category</th><th>Channel model</th>
+              <th aria-sort={prioritySort === "asc" ? "ascending" : prioritySort === "desc" ? "descending" : "none"}>
+                <button type="button" className="sort-head" onClick={cyclePrioritySort} title="Sort by priority: A → C, C → A, then back to the default order">
+                  Priority <span aria-hidden="true">{prioritySort === "asc" ? "▲" : prioritySort === "desc" ? "▼" : "↕"}</span>
+                </button>
+              </th><th>Stage</th><th>Best contact</th><th>Next action</th><th>Due</th><th>Owner</th>
             </tr></thead>
             {rows.length === 0 && <tbody><tr><td colSpan={10}><Empty>{filtered ? "No partners match these filters." : "No partners in this view."}</Empty></td></tr></tbody>}
             {groups.map(([g, ms]) => (
@@ -773,5 +797,32 @@ export function TermsForm({ channel, onClose, onSaved }: { channel: any; onClose
         <FormActions saving={s.saving} onCancel={onClose} />
       </form>
     </Overlay>
+  );
+}
+
+/** One "Filters" button that opens all list filters in a small panel; closes on outside click or Escape. */
+function FilterMenu({ count, children }: { count: number; children: ReactNode }) {
+  const ref = useRef<HTMLDetailsElement>(null);
+  useEffect(() => {
+    const close = (e: Event) => {
+      const d = ref.current;
+      if (!d?.open) return;
+      if (e instanceof KeyboardEvent) {
+        if (e.key !== "Escape") return;
+        // Close and return focus to the Filters button so it never stays inside the hidden panel.
+        const inside = d.contains(document.activeElement);
+        d.open = false;
+        if (inside) d.querySelector("summary")?.focus();
+      } else if (!d.contains(e.target as Node)) d.open = false;
+    };
+    document.addEventListener("mousedown", close);
+    document.addEventListener("keydown", close);
+    return () => { document.removeEventListener("mousedown", close); document.removeEventListener("keydown", close); };
+  }, []);
+  return (
+    <details className="filter-menu" ref={ref}>
+      <summary className="btn">Filters{count > 0 && <span className="count"> {count}</span>}</summary>
+      <div className="filter-panel">{children}</div>
+    </details>
   );
 }
