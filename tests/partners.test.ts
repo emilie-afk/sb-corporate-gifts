@@ -310,3 +310,24 @@ describe("categorising existing partners by record ID", () => {
     expect(partners["Demo Market Echo"]).toMatchObject({ id: echo.id, status: echo.status, category: "events_promo", channel_models: ["catalog_dropship"], priority: echo.priority });
   });
 });
+
+describe("best contact fallback to the legacy contact field", () => {
+  it("prefers an eligible contact, then the legacy field, and shows Contact needed only when neither exists", async () => {
+    const mk = async (name: string, extra: Record<string, unknown> = {}) =>
+      (await call("POST", "/marketplaces", { ...S, name, provider_type: "marketplace", ...extra })).body.marketplace.id as string;
+    const legacy = await mk("Synthetic Legacy Co", { contact_email: "legacy@example.test" });
+    const bare = await mk("Synthetic Bare Co");
+    // Former and advertising-only people never become the outreach contact, so the legacy field still shows.
+    await call("POST", `/marketplaces/${legacy}/contacts`, { ...S, name: "Pat Former", role: "historical", role_verification: "former" });
+    await call("POST", `/marketplaces/${legacy}/contacts`, { ...S, name: "Ads Person", role: "advertising_only" });
+    const row = async (id: string) => (await call("GET", "/marketplaces?view=all")).body.marketplaces.find((m: any) => m.id === id);
+    expect(await row(legacy)).toMatchObject({ best_contact_name: null, readiness: "legacy", contact_email: "legacy@example.test" });
+    expect(await row(bare)).toMatchObject({ best_contact_name: null, readiness: "needed" });
+    expect((await call("GET", "/marketplaces?view=all&readiness=legacy")).body.marketplaces.map((m: any) => m.id)).toContain(legacy);
+    // An eligible contact takes precedence over the legacy field.
+    await call("POST", `/marketplaces/${legacy}/contacts`, { ...S, name: "Sam Sourcing", role: "supplier_sourcing", rank: "primary" });
+    expect(await row(legacy)).toMatchObject({ best_contact_name: "Sam Sourcing", readiness: "contact" });
+    // The legacy field is display only: nothing is copied into Contacts.
+    expect((await call("GET", `/marketplaces/${legacy}`)).body.contacts.map((c: any) => c.name).sort()).toEqual(["Ads Person", "Pat Former", "Sam Sourcing"]);
+  });
+});
