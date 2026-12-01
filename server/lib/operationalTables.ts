@@ -9,7 +9,7 @@ export const OPERATIONAL_TABLES = [
   "shopify_import_runs", "shopify_orders", "revenue_adjustments",
   "vendors", "corporate_actions", "supplier_resources", "sample_requests", "review_items", "slack_findings", "slack_messages",
   "corporate_task_requests", "corporate_owners",
-  "partner_contacts", "partner_applications", "partner_import_items",
+  "partner_contacts", "partner_applications", "partner_import_items", "team_documents",
   "audit_events",
 ] as const;
 
