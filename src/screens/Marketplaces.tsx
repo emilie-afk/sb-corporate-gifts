@@ -166,6 +166,7 @@ export function MarketplacesScreen({ params, nav }: { params: Record<string, str
 
 function bestContact(m: any) {
   if (m.best_contact_name) return <>{m.best_contact_name} <span className="hint">· {CONTACT_ROLE_LABEL[m.best_contact_role]}{m.best_contact_verification === "needs_verification" ? " · verify" : ""}</span></>;
+  if (m.readiness === "legacy") return <>{m.contact_email || m.contact_name} <span className="hint">· Legacy contact, role unverified</span></>;
   if (m.readiness === "route") return <span className="hint">Published route</span>;
   if (m.readiness === "no_contact_needed") return <span className="hint">No contact needed</span>;
   if (m.readiness === "not_researched") return <span className="unknown">Not researched</span>;
@@ -366,7 +367,7 @@ function MarketplaceDetail({ id, nav, onClose, onChanged }: { id: string; nav: N
 
           <Section title="Contacts & applications" count={d.data.contacts.length + d.data.applications.length}>
             <p className="hint">Research: {m.research_state ? RESEARCH_LABEL[m.research_state] : "not recorded"}{m.contact_next_step && <> · Next step: {m.contact_next_step}</>}</p>
-            {(m.contact_name || m.contact_email) && <p className="hint">Older contact field: {m.contact_name}{m.contact_email && <> · <a href={`mailto:${m.contact_email}`}>{m.contact_email}</a></>}</p>}
+            {(m.contact_name || m.contact_email) && <p className="hint">Legacy contact, role unverified: {m.contact_name}{m.contact_email && <> · <a href={`mailto:${m.contact_email}`}>{m.contact_email}</a></>}</p>}
             <Contacts mid={id} items={d.data.contacts} onChanged={reload} />
             <ContactRoutes mid={id} items={d.data.applications} onChanged={reload} />
           </Section>
