@@ -292,12 +292,17 @@ h3.subhead { margin: 8px 0 2px; }
 /* manual */
 .manual { display: flex; flex-direction: column; gap: 14px; line-height: 1.5; }
 .manual-toc { display: flex; flex-wrap: wrap; gap: 4px; padding-bottom: 8px; border-bottom: 1px solid var(--line); }
-.manual-step { scroll-margin-top: 8px; }
-.manual-step h3 { margin: 4px 0 2px; font-size: 16px; }
+.manual .manual-heading { scroll-margin-top: 8px; margin: 10px 0 2px; }
+.manual h2.manual-heading { font-size: 18px; }
+.manual h3.manual-heading { font-size: 16px; }
+.manual h4.manual-heading { font-size: 14px; }
 .manual-where { font-size: 12.5px; color: var(--brand); font-weight: 600; margin-bottom: 6px; }
-.manual-step ul, .manual-step ol { margin: 4px 0; padding-left: 20px; }
-.manual-step li { margin: 3px 0; }
-.manual-step p { margin: 4px 0; }
+.manual ul, .manual ol { margin: 4px 0; padding-left: 20px; }
+.manual li { margin: 3px 0; }
+.manual p { margin: 4px 0; }
+.manual-form { display: flex; flex-direction: column; gap: 10px; }
+.manual-source { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 13px; }
+.manual-preview { border: 1px solid var(--line); border-radius: var(--radius); padding: 10px 12px; margin-top: 6px; max-height: 50vh; overflow: auto; }
 
 /* ---------------------------------------------------------- Supplier Resources */
 .segmented { display: flex; gap: 4px; flex-wrap: wrap; }

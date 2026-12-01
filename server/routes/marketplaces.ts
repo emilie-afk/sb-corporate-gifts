@@ -80,14 +80,19 @@ const PARTNER_SQL = `
         and pc.role_verification not in ('historical', 'former')
       order by (pc.rank = 'primary') desc, (pc.rank = 'backup') desc, pc.created_at limit 1) bc on true
   ), y as (
+    -- Best contact: an eligible person from Contacts first (never former, historical or advertising-only); otherwise
+    -- the older contact field on the record, shown as "Legacy contact, role unverified"; "Contact needed" only when
+    -- neither exists. Display only: the older field is not copied into Contacts.
     select x.*, case when x.best_contact_name is not null then 'contact'
+                     when nullif(btrim(coalesce(x.contact_email, '')), '') is not null
+                       or nullif(btrim(coalesce(x.contact_name, '')), '') is not null then 'legacy'
                      when x.route_count > 0 then 'route'
                      when x.research_state = 'not_researched' then 'not_researched'
                      when x.research_state = 'no_contact_needed' then 'no_contact_needed'
                      else 'needed' end as readiness
     from x
   )`;
-const READINESS = ["contact", "route", "needed", "not_researched", "no_contact_needed"] as const;
+const READINESS = ["contact", "legacy", "route", "needed", "not_researched", "no_contact_needed"] as const;
 
 async function loadMarketplace(id: string) {
   assertUuid(id);

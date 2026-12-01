@@ -110,7 +110,7 @@ export const RESEARCH_LABEL: Record<string, string> = {
   no_contact_needed: "No contact needed (self-serve)",
 };
 export const READINESS_LABEL: Record<string, string> = {
-  contact: "Has a contact", route: "Published route only", needed: "Contact needed", not_researched: "Not researched", no_contact_needed: "No contact needed",
+  contact: "Has a contact", legacy: "Legacy contact, role unverified", route: "Published route only", needed: "Contact needed", not_researched: "Not researched", no_contact_needed: "No contact needed",
 };
 export const CONTACT_ROLE_LABEL: Record<string, string> = {
   supplier_sourcing: "Supplier sourcing / buyer", relevant_partnerships: "Relevant partnerships", routing: "Routing contact", customer_sales: "Customer sales",
