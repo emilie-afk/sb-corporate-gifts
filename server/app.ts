@@ -15,6 +15,7 @@ import { handleSlackIngest } from "./slackIngestEndpoint";
 import { supplierRoutes } from "./routes/suppliers";
 import { partnerRoutes } from "./routes/partners";
 import { slackImportRoutes } from "./routes/slackImport";
+import { documentRoutes } from "./routes/documents";
 import { handleReporting } from "./reportingEndpoint";
 import { sampleSignupsReport } from "./lib/sampleSignups";
 import { readBounded } from "./body";
@@ -30,6 +31,7 @@ revenueShopifyRoutes(router);
 supplierRoutes(router);
 partnerRoutes(router);
 slackImportRoutes(router);
+documentRoutes(router);
 // All-time sample box signup count for the Marketplaces page (count only).
 router.get("/sample-signups", async () => sampleSignupsReport());
 
