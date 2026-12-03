@@ -8,6 +8,7 @@ import {
 } from "../components/ui";
 import { ProductPicker, type ProductLite } from "../components/ProductPicker";
 import { BulkAddMarketplaces } from "./BulkAddMarketplaces";
+import { statusReportCsv, businessDate, bestContactParts } from "../lib/partnerReport";
 import { BulkProposeProducts, BulkRequirements } from "./MarketplaceBulk";
 import { APPLICATION_LABEL } from "./SupplierResources";
 import {
@@ -37,7 +38,7 @@ export function MarketplacesScreen({ params, nav }: { params: Record<string, str
   const [adding, setAdding] = useState(false);
   const [bulk, setBulk] = useState(false);
   const [importing, setImporting] = useState(false);
-  const [bulkEdit, setBulkEdit] = useState<null | "fields" | "stage">(null);
+  const [bulkEdit, setBulkEdit] = useState<null | "fields" | "owner" | "stage">(null);
   const [picked, setPicked] = useState<Set<string>>(new Set());
   const [notice, setNotice] = useState<string | null>(null);
   const openId = params.m ?? null;
@@ -75,6 +76,7 @@ export function MarketplacesScreen({ params, nav }: { params: Record<string, str
         <h1>Partners</h1>
         <SampleSignups />
         <div className="spacer" />
+        <button className="btn" disabled={!list.data} title="Download the partners shown (this view and filters) with stage, stage date and owner" onClick={() => downloadCsv(`sb-partners-status-${today()}.csv`, statusReportCsv(rows))}>Download status report</button>
         <button className="btn" onClick={() => setImporting(true)}>Import research</button>
         <button className="btn" onClick={() => setBulk(true)}>Add in bulk</button>
         <button className="btn primary" onClick={() => setAdding(true)}>Add partner</button>
@@ -111,7 +113,8 @@ export function MarketplacesScreen({ params, nav }: { params: Record<string, str
       {picked.size > 0 && (
         <div className="selection-bar" role="region" aria-label="Selected partners">
           <strong>{picked.size} selected</strong>
-          <button className="btn small" onClick={() => setBulkEdit("fields")}>Update category / priority / owner…</button>
+          <button className="btn small" onClick={() => setBulkEdit("owner")}>Assign owner…</button>
+          <button className="btn small" onClick={() => setBulkEdit("fields")}>Update category / priority…</button>
           <button className="btn small" onClick={() => setBulkEdit("stage")}>Change stage…</button>
           <button className="btn ghost small" onClick={() => setPicked(new Set())}>Clear selection</button>
         </div>
@@ -141,7 +144,7 @@ export function MarketplacesScreen({ params, nav }: { params: Record<string, str
                     <td data-label="Category">{m.category === "uncategorized" ? <span className="unknown">Uncategorized</span> : PARTNER_CATEGORY_LABEL[m.category]}</td>
                     <td data-label="Channel model">{m.channel_models?.length ? m.channel_models.map((c: string) => CHANNEL_MODEL_LABEL[c]).join(", ") : <span className="unknown">—</span>}</td>
                     <td data-label="Priority">{m.priority === "not_assessed" ? <span className="unknown">Not assessed</span> : <Pill tone={m.priority === "a" ? "ok" : m.priority === "b" ? "info" : "neutral"}>{PRIORITY_LABEL[m.priority]}</Pill>}</td>
-                    <td data-label="Stage"><StatusBadge status={m.status} /></td>
+                    <td data-label="Stage"><StatusBadge status={m.status} />{m.stage_since && <div className="hint">since {businessDate(m.stage_since)}</div>}</td>
                     <td data-label="Best contact">{bestContact(m)}</td>
                     <td data-label="Next action" className="clip">{m.next_action || <span className="unknown">No next action</span>}</td>
                     <td data-label="Due">{m.next_due ? <span className={isOverdue(m.next_due) ? "overdue" : ""}>{isOverdue(m.next_due) ? "Overdue · " : ""}{date(m.next_due)}</span> : <span className="unknown">—</span>}</td>
@@ -156,7 +159,8 @@ export function MarketplacesScreen({ params, nav }: { params: Record<string, str
       {notice && <div className="alert success" role="status">{notice} <button className="btn ghost small" onClick={() => setNotice(null)}>Dismiss</button></div>}
       {bulk && <BulkAddMarketplaces onClose={() => setBulk(false)} onSaved={(n) => { setBulk(false); setNotice(`${n} partner${n === 1 ? "" : "s"} added.`); list.reload(); }} />}
       {importing && <ImportPartners onClose={() => setImporting(false)} onApplied={(msg) => { setImporting(false); setNotice(msg); list.reload(); }} />}
-      {bulkEdit === "fields" && <BulkUpdatePartners rows={pickedRows} onClose={() => setBulkEdit(null)} onSaved={(n) => { setBulkEdit(null); setPicked(new Set()); setNotice(`${n} partner${n === 1 ? "" : "s"} updated.`); list.reload(); }} />}
+      {(bulkEdit === "fields" || bulkEdit === "owner") && <BulkUpdatePartners rows={pickedRows} initialField={bulkEdit === "owner" ? "owner" : "category"} owners={list.data?.owners ?? []}
+        onClose={() => setBulkEdit(null)} onSaved={(n) => { setBulkEdit(null); setPicked(new Set()); setNotice(`${n} partner${n === 1 ? "" : "s"} updated.`); list.reload(); }} />}
       {bulkEdit === "stage" && <BulkStagePartners rows={pickedRows} onClose={() => setBulkEdit(null)} onSaved={(n) => { setBulkEdit(null); setPicked(new Set()); setNotice(`Stage changed for ${n} partner${n === 1 ? "" : "s"}.`); list.reload(); }} />}
       {adding && <MarketplaceForm onClose={() => setAdding(false)} onSaved={(id) => { setAdding(false); list.reload(); nav("marketplaces", { m: id }); }} />}
       {openId && <MarketplaceDetail id={openId} nav={nav} onClose={() => { nav("marketplaces"); list.reload(); }} onChanged={list.reload} />}
@@ -165,8 +169,8 @@ export function MarketplacesScreen({ params, nav }: { params: Record<string, str
 }
 
 function bestContact(m: any) {
-  if (m.best_contact_name) return <>{m.best_contact_name} <span className="hint">· {CONTACT_ROLE_LABEL[m.best_contact_role]}{m.best_contact_verification === "needs_verification" ? " · verify" : ""}</span></>;
-  if (m.readiness === "legacy") return <>{m.contact_email || m.contact_name} <span className="hint">· Legacy contact, role unverified</span></>;
+  const b = bestContactParts(m);
+  if (b.contact) return <>{b.contact} <span className="hint">· {b.detail}</span></>;
   if (m.readiness === "route") return <span className="hint">Published route</span>;
   if (m.readiness === "no_contact_needed") return <span className="hint">No contact needed</span>;
   if (m.readiness === "not_researched") return <span className="unknown">Not researched</span>;
@@ -826,4 +830,11 @@ function FilterMenu({ count, children }: { count: number; children: ReactNode })
       <div className="filter-panel">{children}</div>
     </details>
   );
+}
+
+function downloadCsv(name: string, csv: string) {
+  const url = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
+  const a = document.createElement("a");
+  a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
 }

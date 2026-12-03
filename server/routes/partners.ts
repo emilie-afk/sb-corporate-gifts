@@ -148,6 +148,18 @@ export function partnerRoutes(r: Router) {
       const ids = [...new Set(d.ids)];
       const rows = (await c.query("select * from marketplaces where id = any($1) order by name for update", [ids])).rows;
       if (rows.length !== ids.length) throw badRequest("Some partners were not found.");
+      if ("owner" in set) {
+        // Blank clears the owner. A name matching an existing owner apart from case or spacing uses the existing spelling
+        // (selected partners included), so one person never ends up as two owners. Several spellings already in use:
+        // the most used one wins, then the first in a fixed binary order (capitalised before lower case).
+        const name = String(set.owner ?? "").trim().replace(/\s+/g, " ");
+        const same = name ? await one(
+          `select spelling as owner from (
+             select regexp_replace(btrim(owner), '\\s+', ' ', 'g') as spelling, count(*) as n from marketplaces
+             where lower(regexp_replace(btrim(owner), '\\s+', ' ', 'g')) = lower($1) group by 1) s
+           order by n desc, spelling collate "C" asc limit 1`, [name], c) : null;
+        set.owner = name ? same?.owner ?? name : null;
+      }
       const changes = rows.map((m) => {
         const next: Record<string, unknown> = {};
         if (set.category !== undefined) next.category = set.category;

@@ -170,8 +170,10 @@ const show = (field: string, v: any) =>
     : field === "channel_models" ? (v as string[]).map((x) => CHANNEL_MODEL_LABEL[x]).join(", ") || "—"
       : field === "occasion_tags" ? (v as string[]).map((x) => OCCASION_LABEL[x]).join(", ") || "—" : String(v);
 
-export function BulkUpdatePartners({ rows, onClose, onSaved }: { rows: any[]; onClose: () => void; onSaved: (n: number) => void }) {
-  const [field, setField] = useState("category");
+export function BulkUpdatePartners({ rows, onClose, onSaved, initialField = "category", owners = [] }: {
+  rows: any[]; onClose: () => void; onSaved: (n: number) => void; initialField?: string; owners?: string[];
+}) {
+  const [field, setField] = useState(initialField);
   const [value, setValue] = useState("");
   const [preview, setPreview] = useState<any | null>(null);
   const [signer, setSigner] = useSigner();
@@ -185,7 +187,10 @@ export function BulkUpdatePartners({ rows, onClose, onSaved }: { rows: any[]; on
         <ErrorBox error={s.error} />
         <Field label="Change"><Select value={field} onChange={(v) => { setField(v); setValue(""); setPreview(null); }} options={{ category: "Category", priority: "Priority", owner: "Owner", channel_models: "Add a channel model", occasion_tags: "Add an occasion" }} /></Field>
         <Field label="New value">{field === "owner"
-          ? <input value={value} onChange={(e) => { setValue(e.target.value); setPreview(null); }} placeholder="Blank clears the owner" maxLength={80} />
+          ? <>
+              <input value={value} onChange={(e) => { setValue(e.target.value); setPreview(null); }} placeholder="Type or pick a name — blank clears the owner" maxLength={80} list="partner-owner-names" autoFocus />
+              <datalist id="partner-owner-names">{owners.map((o) => <option key={o} value={o} />)}</datalist>
+            </>
           : <Select value={value} onChange={(v) => { setValue(v); setPreview(null); }} options={options[field]} empty="Choose…" />}</Field>
         <p className="hint wide">Stages are changed with “Change stage…”, which lists every affected record.</p>
         <SignerField value={signer} onChange={setSigner} error={s.fe("signer_name")} />
