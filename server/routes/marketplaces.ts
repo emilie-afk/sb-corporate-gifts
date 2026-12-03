@@ -72,8 +72,15 @@ const PARTNER_SQL = `
       (select count(*) from partner_applications a where a.marketplace_id = b.id and a.removed_at is null
          and a.purpose in ('supplier_application', 'partnership', 'self_serve_app'))::int as route_count,
       (select min(k.due_date) from corporate_actions k where k.marketplace_id = b.id and k.status = 'open') as action_due,
-      least(b.next_action_due, (select min(k.due_date) from corporate_actions k where k.marketplace_id = b.id and k.status = 'open')) as next_due
+      least(b.next_action_due, (select min(k.due_date) from corporate_actions k where k.marketplace_id = b.id and k.status = 'open')) as next_due,
+      -- Stage report: when the record entered its current stage (latest history entry into it), from where, by whom.
+      sh.created_at as stage_since, sh.from_status as previous_status, sh.signer_name as stage_changed_by,
+      sh.reason as stage_reason, sh.detail as stage_detail
     from base b
+    left join lateral (
+      select h.created_at, h.from_status, h.signer_name, h.reason, h.detail from status_history h
+      where h.marketplace_id = b.id and h.to_status = b.status
+      order by h.created_at desc, h.id desc limit 1) sh on true
     left join lateral (
       select pc.name, pc.role, pc.role_verification from partner_contacts pc
       where pc.marketplace_id = b.id and pc.removed_at is null and pc.role = any('{${OUTREACH_ROLES.join(",")}}'::text[])
