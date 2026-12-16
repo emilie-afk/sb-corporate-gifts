@@ -17,6 +17,7 @@ import { partnerRoutes } from "./routes/partners";
 import { slackImportRoutes } from "./routes/slackImport";
 import { documentRoutes } from "./routes/documents";
 import { handleReporting } from "./reportingEndpoint";
+import { handleReadonly } from "./readonlyApi";
 import { sampleSignupsReport } from "./lib/sampleSignups";
 import { readBounded } from "./body";
 
@@ -70,6 +71,8 @@ export function createApp(opts: AppOptions = {}) {
       if (path === "/ingest/slack-findings" || path === "/ingest/slack-state") return await handleSlackIngest(req, path);
       // ---- read-only reporting for the Marketing Dashboard (own secret, no Google session)
       if (path.startsWith("/reporting/")) return await handleReporting(req, path);
+      // ---- read-only API for the management dashboard (own credential, no Google session, no writes)
+      if (path === "/readonly/v1" || path.startsWith("/readonly/v1/")) return await handleReadonly(req);
 
       // ---- auth endpoints (public)
       if (path === "/auth/login" && req.method === "GET") return await loginRedirect(req);
